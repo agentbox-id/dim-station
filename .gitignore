@@ -1,0 +1,10 @@
+/.env*
+/runtime/
+/config.ini
+*.pem
+*.key
+*.log
+*.tar*
+*.pub
+__pycache__/
+.DS_Store

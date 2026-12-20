@@ -1,0 +1,19 @@
+name: Check station
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker compose config -q
+      - run: docker compose build station
+      - name: Check upstream entry points without credentials or networking
+        run: |
+          for script in station/start.py sbots/sbot_octopus.py tests/register.py; do
+            docker run --rm --network none agentbox-dim-station:local python "$script" --help
+          done
