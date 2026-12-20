@@ -52,10 +52,12 @@ Choose **2 (Station)**, a unique name, the static IPv4 and port 9394. Keep the g
 
 ```sh
 sudo sh deploy.sh
-docker compose logs --tail 50 station bridge
+sudo docker compose logs --since 5m bridge | grep -oE 'handshake success: [A-Za-z0-9_-]+@' | sort -u
 ```
 
 ## Commission and monitor
+
+Keep raw logs private: handshake retries can contain session keys. For a reviewed, static peer list, leave `source` unset and install the verified JSON array of station entries at `runtime/data/cfg_stations.json` (UID/GID 10001, mode 0600). Verify peer IDs after restarting the bridge. Local ID generation and outbound handshakes do not publish a station in the provider directory.
 
 - Check `docker compose ps` for a healthy station and running bridge. The probe reads local TCP and UDP socket tables. It cannot establish external reachability or peer connectivity.
 - Verify a DIM handshake and a message round trip with a consenting external test peer. Confirm both transports independently and inspect bridge logs for neighbor sessions. Do not advertise an isolated relay.

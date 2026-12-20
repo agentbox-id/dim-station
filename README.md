@@ -6,17 +6,20 @@ Agentbox sponsors and contributes to the DIM network. This repository holds the 
 
 ## Ireland
 
-**Planned.** The endpoint is reserved in this plan, not advertised as a live station.
+**Online for testing.** The bridge completed DIM handshakes with `gsp-s109`, `gsp-s100` and `gsp-s203`. Public WebSocket heartbeats passed. End-to-end message delivery remains unverified.
 
 | Field | Value |
 | --- | --- |
 | Operator | [Agentbox](https://agentbox.id) |
 | Location | Ireland, AWS Lightsail (`eu-west-1`) |
-| Proposed endpoint | `dim.agentbox.id:9394` over TCP and UDP |
-| Public station ID | Pending registration |
-| Directory | Not yet listed |
+| Endpoint | `dim.agentbox.id:9394` (TCP, WebSocket) |
+| IPv4 | `54.72.159.90` |
+| Public station ID | `agentbox-ie-01@tHSmoAw4zNzMoSSGSZZPB74AL7WuRDDPR` |
+| Directory | Not yet listed in Tarsier's GSP directory |
 
-Once live, add the host and port in Tarsier's network settings. Compare the station ID against the published identity before relying on the endpoint. A DNS name is not proof of identity.
+For manual testing, add the host and port in Tarsier's network settings. Compare the station ID against the published identity before relying on the endpoint. A DNS name is not proof of identity.
+
+Do not rely on UDP. The pinned [UDP server](https://github.com/dimpart/station-py/blob/6595256b572f3ef5adfb5b72ebe96704a8ba7ff1/libs/utils/mtp/server.py) binds its socket but does not start the gate or forward incoming messages.
 
 ## Run a station
 
