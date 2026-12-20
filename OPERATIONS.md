@@ -1,0 +1,69 @@
+# Operating the Ireland station
+
+## Prepare a host
+
+Use an independent, least-privileged AWS CLI profile for Ireland. Never put AWS credentials on the relay. The request generator needs Python 3 and OpenSSH. The host needs Ubuntu with cloud-init, Python 3, Git, Docker Engine with BuildKit and Compose v2.20+.
+
+Check the account, zone, Linux image and monthly price first. Set the environment variables below in a dedicated terminal. Use an Ubuntu blueprint and a compatible dual-stack bundle. Use a stable administrator IPv4 that you control.
+
+```sh
+export AWS_PROFILE=agentbox-dim AWS_REGION=eu-west-1
+aws sts get-caller-identity
+aws lightsail get-regions --include-availability-zones
+aws lightsail get-blueprints
+aws lightsail get-bundles
+python3 lightsail.py --zone eu-west-1a --blueprint "$IMAGE" --bundle "$SIZE" \
+  --admin "$ADMIN_IPV4" --key "$PUBLIC_KEY_PATH"
+```
+
+Review all four files in `runtime/plan`. The generator does not provision anything. Use a new instance name. The firewall request **replaces** the complete rule set: SSH from one IPv4 /32, public TCP and UDP 9394, no IPv6 ingress. Do not reuse it on a shared instance.
+
+**Billable operations.** After approval, run individually. Check each returned operation with `aws lightsail get-operation --operation-id ID` before continuing. Wait for the instance to run and apply the firewall promptly. Verify the public key login before relying on it. Do not leave static IPs unattached.
+
+```sh
+aws lightsail create-instances --cli-input-json file://runtime/plan/create-instances.json
+aws lightsail put-instance-public-ports --cli-input-json file://runtime/plan/put-instance-public-ports.json
+aws lightsail allocate-static-ip --cli-input-json file://runtime/plan/allocate-static-ip.json
+aws lightsail attach-static-ip --cli-input-json file://runtime/plan/attach-static-ip.json
+aws lightsail get-static-ip --static-ip-name agentbox-dim-ie-01-ip
+```
+
+## Install and register
+
+On the host, clone this repository into a private directory. Check SSH host keys independently. Use a trusted admin account with Docker access. On **first install only**:
+
+```sh
+umask 077
+mkdir -p runtime
+cp config.example.ini runtime/config.ini
+sudo install -d -m 700 -o 10001 -g 10001 runtime/data
+docker compose build station
+```
+
+Set the advertised host to the static IPv4. Make the config readable by the container UID (10001) and not world-readable. Run from the repository root:
+
+```sh
+sudo chown 10001:10001 runtime/config.ini
+sudo chmod 600 runtime/config.ini
+docker compose run --rm --no-deps station python tests/register.py --config=/etc/dim/config.ini generate
+```
+
+Choose **2 (Station)**, a unique name, the static IPv4 and port 9394. Keep the generated data private. Use `sudoedit runtime/config.ini` to set `id` under `[station]` to the complete generated identifier. Verify ownership after editing. Review the peer list and provider with the network operators before enabling the bridge's directory source. Never rely on unauthenticated HTTP alone to establish trusted peers.
+
+```sh
+sudo sh deploy.sh
+docker compose logs --tail 50 station bridge
+```
+
+## Commission and monitor
+
+- Check `docker compose ps` for a healthy station and running bridge. The probe reads local TCP and UDP socket tables. It cannot establish external reachability or peer connectivity.
+- Verify a DIM handshake and a message round trip with a consenting external test peer. Confirm both transports independently and inspect bridge logs for neighbor sessions. Do not advertise an isolated relay.
+- Publish a DNS-only A record for the static IP once validated. Repeat tests by hostname. Coordinate directory listing with the provider, then update the README with the public ID and actual status.
+- Alert on repeated restarts, unhealthy listeners, missing peers and low disk space. Keep logs private. Docker restart policies act on exits, not unhealthy status alone.
+
+## Recovery
+
+Stop both services with `docker compose down` before taking a consistent, encrypted backup of `runtime/config.ini` and `runtime/data`. Record the working image digest and keep an offline image copy. Test restores in isolation. Never publish backups or run two live copies of one identity.
+
+For rollback, restore matching files with UID/GID 10001, load the known-good image under the local Compose tag and run `docker compose up -d --no-build --wait`. Verify identity and repeat commissioning checks. If the station key is lost, retire the old ID and register a new one. Repoint DNS and update directory records only after verification.
