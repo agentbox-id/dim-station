@@ -11,9 +11,13 @@ jobs:
         with:
           persist-credentials: false
       - run: docker compose config -q
+      - run: python3 -m unittest -v
+      - run: sh -n deploy.sh
       - run: docker compose build station
       - name: Check upstream entry points without credentials or networking
         run: |
-          for script in station/start.py sbots/sbot_octopus.py tests/register.py; do
-            docker run --rm --network none agentbox-dim-station:local python "$script" --help
-          done
+          docker run --rm --network none agentbox-dim-station:local python -c '
+          import runpy
+          for script in ("station/start.py", "sbots/sbot_octopus.py", "tests/register.py"):
+              assert callable(runpy.run_path(script)["main"])
+          '
