@@ -19,7 +19,11 @@ Agentbox sponsors and contributes to the DIM network. This repository holds the 
 
 For manual testing, add the host and port in Tarsier's network settings. Compare the station ID against the published identity before relying on the endpoint. A DNS name is not proof of identity.
 
-Do not rely on UDP. The pinned [UDP server](https://github.com/dimpart/station-py/blob/6595256b572f3ef5adfb5b72ebe96704a8ba7ff1/libs/utils/mtp/server.py) binds its socket but does not start the gate or forward incoming messages.
+Do not rely on UDP **9394**. The pinned [UDP server](https://github.com/dimpart/station-py/blob/6595256b572f3ef5adfb5b72ebe96704a8ba7ff1/libs/utils/mtp/server.py) binds its socket but does not start the gate or forward incoming messages.
+
+## Magpie Bridge
+
+The separate [Magpie relay](magpie/) uses `dim.agentbox.id:9527` over UDP. It speaks [Magpie](https://github.com/moky/magpie/tree/111478471f43872b0693fc0413831adb6513269e), not the station protocol. Bridge IDs are not DIM identities. Clients must implement peer discovery, direct connection attempts and application-level authentication and encryption. See [operations](OPERATIONS.md#magpie-bridge).
 
 ## Run a station
 

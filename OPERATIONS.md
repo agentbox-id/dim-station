@@ -64,6 +64,27 @@ Keep raw logs private: handshake retries can contain session keys. For a reviewe
 - Publish a DNS-only A record for the static IP once validated. Repeat tests by hostname. Coordinate directory listing with the provider, then update the README with the public ID and actual status.
 - Alert on repeated restarts, unhealthy listeners, missing peers and low disk space. Keep logs private. Docker restart policies act on exits, not unhealthy status alone.
 
+## Magpie Bridge
+
+This is a separate Compose project with no station volumes. The public test relay uses Magpie's default plaintext handshake. Never send credentials or unencrypted sensitive data. The image pins the upstream source archive by checksum. Queue sizes, record count and packet forwarding are limited for the shared host; monitor bandwidth separately.
+
+From the repository root:
+
+```sh
+cd magpie
+sudo docker compose config -q
+sudo docker compose up --build -d --wait --wait-timeout 90
+sudo docker compose exec -T relay python probe.py 127.0.0.1
+```
+
+After local validation, add **only UDP 9527** to the instance's public IPv4 rules. The station firewall template does not include Magpie: applying it replaces all rules. From an external machine with the same image, run:
+
+```sh
+docker compose run --rm --no-deps relay python probe.py dim.agentbox.id
+```
+
+The health check performs a signed heartbeat. The full probe also tests two clients, mutual acceptance, both transfer directions and COPY receipts. Neither test establishes NAT hole punching. For rollback, remove only the UDP 9527 rule and run `sudo docker compose down` inside `magpie/`. Do not stop the parent project.
+
 ## Recovery
 
 Stop both services with `docker compose down` before taking a consistent, encrypted backup of `runtime/config.ini` and `runtime/data`. Record the working image digest and keep an offline image copy. Test restores in isolation. Never publish backups or run two live copies of one identity.
