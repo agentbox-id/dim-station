@@ -24,7 +24,13 @@ Once live, add the host and port in Tarsier's network settings. Compare the stat
 
 The image builds [dimpart/station-py at 6595256](https://github.com/dimpart/station-py/tree/6595256b572f3ef5adfb5b72ebe96704a8ba7ff1) from a checksum-verified archive. The relay listens on TCP and UDP. The Octopus bridge shares its network namespace and connects over loopback. Push, search and monitoring bots are not started.
 
-This is an operations repository. Protocol and runtime changes belong upstream. Changes here should be testable without a cloud account, a live peer or a real identity:
+## Contributing
+
+For Station runtime changes, create a branch in [agentbox-id/dim-station-py](https://github.com/agentbox-id/dim-station-py) and open a pull request against [dimpart/station-py](https://github.com/dimpart/station-py). Keep the fork's `master` branch in sync with upstream.
+
+For deployment and operations changes, open a pull request here. The build does not follow the fork. To deploy an upstream change, update the pinned commit and archive checksum in the [Dockerfile](Dockerfile) together, then update the revision above.
+
+Run these checks without a cloud account, a live peer or a real identity:
 
 ```sh
 python3 -m unittest -v
