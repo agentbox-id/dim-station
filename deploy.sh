@@ -8,6 +8,10 @@ import ipaddress
 from pathlib import Path
 cfg = configparser.ConfigParser(interpolation=None)
 cfg.read("runtime/config.ini")
+if (not cfg.getboolean("redis", "enable", fallback=False)
+        or cfg.get("redis", "host", fallback="") != "redis"
+        or cfg.getint("redis", "port", fallback=6379) != 6379):
+    raise SystemExit("Configure the internal Redis queue as in config.example.ini")
 node = cfg["station"]
 if not ipaddress.IPv4Address(node["host"]).is_global or node.getint("port") != 9394:
     raise SystemExit("Set the advertised public IPv4 and port 9394")

@@ -15,9 +15,32 @@ x-runtime: &runtime
       max-file: "3"
 
 services:
+  redis:
+    image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    restart: unless-stopped
+    user: redis
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [queue]
+    volumes: [queue-data:/data]
+    mem_limit: 128m
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec",
+              "--maxmemory", "40mb", "--maxmemory-policy", "noeviction", "--save", ""]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    logging:
+      driver: local
+
   station:
     <<: *runtime
     build: .
+    networks: [default, queue]
+    depends_on:
+      redis:
+        condition: service_healthy
     ports:
       - "0.0.0.0:9394:9394/tcp"
       - "0.0.0.0:9394:9394/udp"
@@ -36,3 +59,10 @@ services:
         condition: service_healthy
         restart: true
     command: ["python", "sbots/sbot_octopus.py", "--config=/etc/dim/config.ini"]
+
+networks:
+  queue:
+    internal: true
+
+volumes:
+  queue-data:
