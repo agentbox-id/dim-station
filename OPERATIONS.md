@@ -45,6 +45,7 @@ Set the advertised host to the static IPv4. Make the config readable by the cont
 ```sh
 sudo chown 10001:10001 runtime/config.ini
 sudo chmod 600 runtime/config.ini
+docker compose up -d --wait redis
 docker compose run --rm --no-deps station python tests/register.py --config=/etc/dim/config.ini generate
 ```
 
@@ -63,6 +64,19 @@ Keep raw logs private: handshake retries can contain session keys. For a reviewe
 - Verify a DIM handshake and a message round trip with a consenting external test peer. Confirm both transports independently and inspect bridge logs for neighbor sessions. Do not advertise an isolated relay.
 - Publish a DNS-only A record for the static IP once validated. Repeat tests by hostname. Coordinate directory listing with the provider, then update the README with the public ID and actual status.
 - Alert on repeated restarts, unhealthy listeners, missing peers and low disk space. Keep logs private. Docker restart policies act on exits, not unhealthy status alone.
+
+## Offline delivery
+
+Keep the Redis service on the internal queue network only. Never publish 6379. When upgrading an existing station, back up its INI and change only the Redis section to match the example. Start Redis first; recreate both station and bridge together because they share a network namespace. Do not regenerate the station identity.
+
+Redis DB 8 holds queued envelopes. The payload TTL is seven days, not a promise of retention. The server also uses other logical databases. Treat the entire volume as sensitive. AOF syncs every second; monitor free disk, AOF write status, rejected writes and memory against the 40 MiB no-eviction limit. A station receipt saying `Message cached.` is not proof of a successful write or peer delivery.
+
+Acceptance check (disposable accounts with known public documents):
+
+1. Disconnect B. Send encrypted text from A, verify the station receipt against the original signature, then disconnect A. Check only the test queue's length and TTL, not message contents.
+2. Connect B to `ws://dim.agentbox.id:9394/`. To enable WebSocket acknowledgement mode, send a binary frame containing `ACK:{"signature":"<outer signature>"}` for the verified DIM? response **before** the restart handshake. ACK DIM! as well. Buffer peer frames arriving during login.
+3. Verify, decrypt and persist the peer message before acknowledging its outer signature. Deduplicate by sender and signature. Without ACK mode the server may remove a packet on socket send. Transport ACKs are not read receipts.
+4. Withhold the first peer ACK and disconnect. Verify that B receives the same signature on reconnect, then ACK it. Check that the test queue is empty and another login does not redeliver the packet.
 
 ## Magpie Bridge
 
@@ -87,6 +101,6 @@ The health check performs a signed heartbeat. The full probe also tests two clie
 
 ## Recovery
 
-Stop both services with `docker compose down` before taking a consistent, encrypted backup of `runtime/config.ini` and `runtime/data`. Record the working image digest and keep an offline image copy. Test restores in isolation. Never publish backups or run two live copies of one identity.
+Stop bridge and station first, then Redis. Take a consistent encrypted backup of `runtime/config.ini`, `runtime/data` and the entire `queue-data` volume including its AOF directory. Never use `down -v` on a live deployment. Record the working image digests and keep offline image copies. Test restores in isolation. Never publish backups or run two live copies of one identity.
 
 For rollback, restore matching files with UID/GID 10001, load the known-good image under the local Compose tag and run `docker compose up -d --no-build --wait`. Verify identity and repeat commissioning checks. If the station key is lost, retire the old ID and register a new one. Repoint DNS and update directory records only after verification.

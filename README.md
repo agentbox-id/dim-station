@@ -6,7 +6,7 @@ Agentbox sponsors and contributes to the DIM network. This repository holds the 
 
 ## Ireland
 
-**Online for testing.** The bridge completed DIM handshakes with `gsp-s109`, `gsp-s100` and `gsp-s203`. Public WebSocket heartbeats passed. End-to-end message delivery remains unverified.
+**Online for testing.** The bridge completed DIM handshakes with `gsp-s109`, `gsp-s100` and `gsp-s203`. Two disposable clients verified encrypted text delivery on this station, online and across disconnects. See [offline delivery and acknowledgements](OPERATIONS.md#offline-delivery). Cross-station delivery is not covered by these checks.
 
 | Field | Value |
 | --- | --- |

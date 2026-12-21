@@ -14,6 +14,20 @@ jobs:
       - run: python3 -m unittest -v
       - run: sh -n deploy.sh
       - run: docker compose build station
+      - name: Verify private Redis connectivity without a station identity
+        run: |
+          docker compose up -d --wait redis
+          docker compose config --format json | python3 -c '
+          import json, sys
+          cfg = json.load(sys.stdin)
+          assert cfg["networks"]["queue"]["internal"]
+          assert set(cfg["services"]["redis"]["networks"]) == {"queue"}
+          assert not cfg["services"]["redis"].get("ports")
+          '
+          docker run --rm --network dim-station_queue agentbox-dim-station:local python -c '
+          import redis
+          assert redis.Redis(host="redis", db=8).ping()
+          '
       - name: Check upstream entry points without credentials or networking
         run: |
           docker run --rm --network none agentbox-dim-station:local python -c '
