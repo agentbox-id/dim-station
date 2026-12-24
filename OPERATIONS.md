@@ -67,7 +67,20 @@ Keep raw logs private: handshake retries can contain session keys. For a reviewe
 
 ## Usage
 
-Install the three Python files from `monitor/` under `/opt/agentbox-usage/` and the two systemd units under `/etc/systemd/system/` as root. Reload systemd and enable `agentbox-usage.timer`. The five-minute sampler stores aggregate counts in `/var/lib/agentbox-usage` for about 90 days.
+Monitoring is optional. The sampler requires Docker, station-py logs and the dimples Redis queue in DB 8. From the repository root, install the local sampler and report:
+
+```sh
+sudo install -d -m 755 /opt/agentbox-usage
+sudo install -m 644 monitor/{activity,sample,report,settings}.py monitor/monitor.example.json /opt/agentbox-usage/
+sudo install -m 644 monitor/agentbox-usage.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start agentbox-usage.service
+sudo systemctl enable --now agentbox-usage.timer
+```
+
+The sampler stores aggregate counts every five minutes in `/var/lib/agentbox-usage` for about 90 days. Override any fields from [the example](monitor/monitor.example.json) in `/etc/agentbox-usage/monitor.json`. Each run reads the file anew. Set `station` to the main container name, `services` to the other container names to inspect (use an empty list for the station alone) and `redis_host` to the hostname reachable from the station. Keep Telegram credentials in their separate file.
+
+For a new deployment, set `label` to your station's display name. The example uses Ireland's thresholds. Set `weekly_day` from 1 (Monday) to 7 (Sunday), `weekly_time` in 24-hour HH:MM format and `utc_offset_minutes` to a fixed offset from UTC. The next check on that day at or after the configured time sends the report.
 
 Run `sudo python3 -B /opt/agentbox-usage/report.py` for the latest sample per UTC date. Each row covers the preceding 24 hours of available logs. Check `first_log_utc` for truncated coverage. Direct packets count user or bot routing events deduplicated by endpoint IDs and signature suffix. This includes protocol traffic. Pairs count unordered endpoints. Login and roaming counts can overlap. Queue and resource values are snapshots.
 
@@ -75,7 +88,7 @@ Run `sudo python3 -B /opt/agentbox-usage/report.py` for the latest sample per UT
 
 Install `notify.py` and `pair_bot.py` alongside the sampler and install `agentbox-notify.service` and `agentbox-notify.timer` under `/etc/systemd/system/`. Reload systemd and enable the timer. Pipe the private JSON over SSH to `sudo python3 -B /opt/agentbox-usage/pair_bot.py`. Set `bot_token` and your numeric Telegram user ID as `chat_id`. Start the bot in private chat first. For a dedicated bot, you can also leave `chat_id` null and send the displayed pairing command. The script tests delivery before saving credentials in `/etc/agentbox-usage/telegram.json` (root only). The service skips checks until that file exists.
 
-The timer checks every five minutes. Two consecutive abnormal checks trigger an alert. A healthy check clears the alert and sends a recovery notice. Weekly summaries run on Monday after 09:00 Beijing time. A host outage also stops the local notifier.
+The timer checks every five minutes. By default, two consecutive abnormal checks trigger an alert. A healthy check clears the alert and sends a recovery notice. Weekly summaries default to Monday after 09:00 Beijing time. A host outage also stops the local notifier.
 
 ## Offline delivery
 

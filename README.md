@@ -4,6 +4,8 @@
 
 Agentbox sponsors and contributes to the DIM network. This repository holds the deployment and operating instructions for our first public relay in Europe.
 
+[DIMP](https://github.com/dimchat/core-py) defines how peers represent identities and exchange messages. Operators can implement a Station in their own software. Our deployment uses [station-py](https://github.com/dimpart/station-py) with Redis for offline delivery. The [optional monitor](OPERATIONS.md#usage) reads this implementation's logs and queue. Operators can enable local reports alone or add Telegram alerts.
+
 ## Ireland
 
 **Online for testing.** The bridge completed DIM handshakes with `gsp-s109`, `gsp-s100` and `gsp-s203`. Two disposable clients verified encrypted text delivery on this station, online and across disconnects. See [offline delivery and acknowledgements](OPERATIONS.md#offline-delivery). Cross-station delivery is not covered by these checks.

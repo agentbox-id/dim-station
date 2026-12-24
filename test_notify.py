@@ -2,10 +2,28 @@ import unittest
 from datetime import datetime, timezone
 from unittest.mock import Mock, patch
 
-from monitor import notify, pair_bot
+from monitor import notify, pair_bot, settings
 
 
 class NotificationTests(unittest.TestCase):
+    def test_custom_schedule_and_threshold(self):
+        path = Mock()
+        path.read_text.return_value = '{"weekly_day": 2, "weekly_time": "09:15", "alert_checks": 1}'
+        config = settings.load(path)
+        now = datetime(2026, 12, 29, 1, 15, tzinfo=timezone.utc).timestamp()
+        send = Mock()
+        state = {}
+        with patch.object(notify, 'SETTINGS', config), patch.object(notify.report, 'report'):
+            notify.check(state, None, now - 60, send)
+            notify.check(state, None, now, send)
+        self.assertEqual([call.args[0] for call in send.call_args_list], ['告警', '每周摘要'])
+
+    def test_reject_duplicate_station(self):
+        path = Mock()
+        path.read_text.return_value = '{"station":"node","services":["node"]}'
+        with self.assertRaises(ValueError):
+            settings.load(path)
+
     def test_direct_id_skips_pairing_and_requires_delivery(self):
         with patch('sys.stdin', __import__('io').StringIO('{"bot_token":"test","chat_id":123}')), \
                 patch.object(pair_bot, 'pair') as pair, \

@@ -11,13 +11,13 @@ from pathlib import Path
 
 if __package__:
     from . import report
-    from .sample import ROOT, SERVICES
+    from .sample import ROOT, SERVICES, SETTINGS
 else:
     import report
-    from sample import ROOT, SERVICES
+    from sample import ROOT, SERVICES, SETTINGS
 
 CONFIG = Path('/etc/agentbox-usage/telegram.json')
-BEIJING = timezone(timedelta(hours=8))
+LOCAL_ZONE = timezone(timedelta(minutes=SETTINGS['utc_offset_minutes']))
 
 
 def latest():
@@ -33,8 +33,8 @@ def latest():
 
 
 def problems(sample, now):
-    if not sample or now - sample['sample_utc'] > 900:
-        return ['采样中断超过 15 分钟']
+    if not sample or now - sample['sample_utc'] > SETTINGS['stale_minutes'] * 60:
+        return [f"采样中断超过 {SETTINGS['stale_minutes']} 分钟"]
     issues = []
     for name in SERVICES:
         service = sample['services'].get(name, {})
@@ -42,12 +42,12 @@ def problems(sample, now):
             issues.append(name + ' 异常')
     if not sample['aof_ok']:
         issues.append('Redis 持久化写入失败')
-    if sample['redis_bytes'] >= sample['redis_limit'] * 0.8:
-        issues.append('Redis 使用量达到上限的 80%')
-    if sample['available_mib'] < 100:
-        issues.append('可用内存低于 100 MiB')
-    if sample['disk_used_pct'] >= 85:
-        issues.append('磁盘使用率达到 85%')
+    if sample['redis_limit'] and sample['redis_bytes'] * 100 >= sample['redis_limit'] * SETTINGS['max_redis_pct']:
+        issues.append(f"Redis 使用量达到上限的 {SETTINGS['max_redis_pct']}%")
+    if sample['available_mib'] < SETTINGS['min_available_mib']:
+        issues.append(f"可用内存低于 {SETTINGS['min_available_mib']} MiB")
+    if sample['disk_used_pct'] >= SETTINGS['max_disk_pct']:
+        issues.append(f"磁盘使用率达到 {SETTINGS['max_disk_pct']}%")
     return issues
 
 
@@ -74,7 +74,7 @@ def send(subject, body, credentials=None):
     if type(chat_id) is not int or chat_id <= 0:
         raise ValueError('Expected a private chat ID')
     message = api(credentials['bot_token'], 'sendMessage', chat_id=chat_id,
-                  text=f'Agentbox DIM 爱尔兰节点 · {subject}\n\n{body}')
+                  text=f"{SETTINGS['label']} · {subject}\n\n{body}")
     if message['chat']['id'] != chat_id or message['chat']['type'] != 'private':
         raise RuntimeError('Unexpected Telegram destination')
 
@@ -82,15 +82,17 @@ def send(subject, body, credentials=None):
 def check(state, sample, now, deliver):
     issues = problems(sample, now)
     state['failures'] = state.get('failures', 0) + 1 if issues else 0
-    if issues and state['failures'] >= 2 and issues != state.get('alert'):
+    if issues and state['failures'] >= SETTINGS['alert_checks'] and issues != state.get('alert'):
         deliver('告警', '\n'.join(issues))
         state['alert'] = issues
     elif not issues and state.get('alert'):
         deliver('恢复', '已恢复正常的检查项\n' + '\n'.join(state['alert']))
         state['alert'] = []
-    local = datetime.fromtimestamp(now, BEIJING)
+    local = datetime.fromtimestamp(now, LOCAL_ZONE)
     monday = local.date() - timedelta(days=local.weekday())
-    if local.weekday() == 0 and local.hour >= 9 and state.get('week') != str(monday):
+    if (local.isoweekday() == SETTINGS['weekly_day']
+            and local.strftime('%H:%M') >= SETTINGS['weekly_time']
+            and state.get('week') != str(monday)):
         summary = io.StringIO()
         with redirect_stdout(summary):
             report.report()

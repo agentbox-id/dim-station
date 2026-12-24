@@ -1,0 +1,14 @@
+{
+  "label": "Agentbox DIM 爱尔兰节点",
+  "station": "dim-station-station-1",
+  "services": ["dim-station-bridge-1", "dim-station-redis-1", "agentbox-magpie-relay-1"],
+  "redis_host": "redis",
+  "min_available_mib": 100,
+  "max_disk_pct": 85,
+  "max_redis_pct": 80,
+  "stale_minutes": 15,
+  "alert_checks": 2,
+  "weekly_day": 1,
+  "weekly_time": "09:00",
+  "utc_offset_minutes": 480
+}

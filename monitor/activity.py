@@ -78,7 +78,7 @@ def main():
         except (ValueError, AssertionError, TypeError, IndexError):
             return None
 
-    client = redis.Redis(host='redis', db=8, socket_timeout=4)
+    client = redis.Redis(host=sys.argv[1], db=8, socket_timeout=4)
     result = activity(sys.stdin, identity)
     result.update(queue(client))
     info = client.info()

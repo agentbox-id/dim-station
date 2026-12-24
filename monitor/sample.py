@@ -5,9 +5,14 @@ from pathlib import Path
 import subprocess
 import time
 
+if __package__:
+    from .settings import SETTINGS
+else:
+    from settings import SETTINGS
+
 ROOT = Path('/var/lib/agentbox-usage')
-STATION = 'dim-station-station-1'
-SERVICES = [STATION, 'dim-station-bridge-1', 'dim-station-redis-1', 'agentbox-magpie-relay-1']
+STATION = SETTINGS['station']
+SERVICES = [STATION, *SETTINGS['services']]
 
 
 def docker(*args):
@@ -21,7 +26,8 @@ def collect():
     source = Path(__file__).with_name('activity.py').read_text()
     cmd = ['docker', 'logs', '--timestamps', '--since', str(start), '--until', str(now), STATION]
     with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as logs:
-        result = subprocess.run(['docker', 'exec', '-i', STATION, 'python', '-c', source],
+        result = subprocess.run(['docker', 'exec', '-i', STATION, 'python', '-c', source,
+                                 SETTINGS['redis_host']],
                                 stdin=logs.stdout, capture_output=True, timeout=55, check=False)
         if logs.wait(timeout=5) or result.returncode:
             raise RuntimeError('Activity collection failed')
