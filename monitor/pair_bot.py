@@ -32,8 +32,14 @@ def pair(token):
 
 def main():
     os.umask(0o077)
-    token = json.load(sys.stdin)['bot_token'].strip()
-    credentials = dict(bot_token=token, chat_id=pair(token))
+    settings = json.load(sys.stdin)
+    token = settings['bot_token'].strip()
+    chat_id = settings.get('chat_id')
+    if chat_id is None:
+        chat_id = pair(token)
+    elif isinstance(chat_id, str) and chat_id.strip().isascii() and chat_id.strip().isdigit():
+        chat_id = int(chat_id)
+    credentials = dict(bot_token=token, chat_id=chat_id)
     send('连接测试', '监控通知已配对。', credentials)
     CONFIG.parent.mkdir(mode=0o700, exist_ok=True)
     with tempfile.NamedTemporaryFile(mode='w', dir=CONFIG.parent, delete=False) as file:

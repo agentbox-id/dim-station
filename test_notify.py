@@ -6,6 +6,17 @@ from monitor import notify, pair_bot
 
 
 class NotificationTests(unittest.TestCase):
+    def test_direct_id_skips_pairing_and_requires_delivery(self):
+        with patch('sys.stdin', __import__('io').StringIO('{"bot_token":"test","chat_id":123}')), \
+                patch.object(pair_bot, 'pair') as pair, \
+                patch.object(pair_bot, 'send', side_effect=TimeoutError) as send, \
+                patch.object(pair_bot, 'CONFIG') as config:
+            with self.assertRaises(TimeoutError):
+                pair_bot.main()
+            pair.assert_not_called()
+            self.assertEqual(send.call_args.args[2]['chat_id'], 123)
+            config.parent.mkdir.assert_not_called()
+
     def test_private_pairing(self):
         def update(number, kind, text):
             return dict(update_id=number, message=dict(chat=dict(id=number, type=kind), text=text))

@@ -73,7 +73,7 @@ Run `sudo python3 -B /opt/agentbox-usage/report.py` for the latest sample per UT
 
 ### Telegram notifications
 
-Install `notify.py` and `pair_bot.py` alongside the sampler and install `agentbox-notify.service` and `agentbox-notify.timer` under `/etc/systemd/system/`. Reload systemd and enable the timer. Use a dedicated bot. Pipe the private JSON from a trusted operator machine over SSH to `sudo python3 -B /opt/agentbox-usage/pair_bot.py`. Set `bot_token` and leave `chat_id` null. Send the displayed command to the bot in private. The script tests delivery before saving credentials in `/etc/agentbox-usage/telegram.json` (root only). The service skips checks until that file exists.
+Install `notify.py` and `pair_bot.py` alongside the sampler and install `agentbox-notify.service` and `agentbox-notify.timer` under `/etc/systemd/system/`. Reload systemd and enable the timer. Pipe the private JSON over SSH to `sudo python3 -B /opt/agentbox-usage/pair_bot.py`. Set `bot_token` and your numeric Telegram user ID as `chat_id`. Start the bot in private chat first. For a dedicated bot, you can also leave `chat_id` null and send the displayed pairing command. The script tests delivery before saving credentials in `/etc/agentbox-usage/telegram.json` (root only). The service skips checks until that file exists.
 
 The timer checks every five minutes. Two consecutive abnormal checks trigger an alert. A healthy check clears the alert and sends a recovery notice. Weekly summaries run on Monday after 09:00 Beijing time. A host outage also stops the local notifier.
 
