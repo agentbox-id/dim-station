@@ -71,9 +71,9 @@ Install the three Python files from `monitor/` under `/opt/agentbox-usage/` and 
 
 Run `sudo python3 -B /opt/agentbox-usage/report.py` for the latest sample per UTC date. Each row covers the preceding 24 hours of available logs. Check `first_log_utc` for truncated coverage. Direct packets count user or bot routing events deduplicated by endpoint IDs and signature suffix. This includes protocol traffic. Pairs count unordered endpoints. Login and roaming counts can overlap. Queue and resource values are snapshots.
 
-### Email notifications
+### Telegram notifications
 
-Install `notify.py` alongside the sampler and install `agentbox-notify.service` and `agentbox-notify.timer` under `/etc/systemd/system/`. Store dedicated SES SMTP credentials for us-west-2 in `/etc/agentbox-usage/smtp.json` as a root-only JSON file with username and password fields. Reload systemd and enable the timer. The service skips checks until the credential file exists.
+Install `notify.py` and `pair_bot.py` alongside the sampler and install `agentbox-notify.service` and `agentbox-notify.timer` under `/etc/systemd/system/`. Reload systemd and enable the timer. Use a dedicated bot. Pipe the private JSON from a trusted operator machine over SSH to `sudo python3 -B /opt/agentbox-usage/pair_bot.py`. Set `bot_token` and leave `chat_id` null. Send the displayed command to the bot in private. The script tests delivery before saving credentials in `/etc/agentbox-usage/telegram.json` (root only). The service skips checks until that file exists.
 
 The timer checks every five minutes. Two consecutive abnormal checks trigger an alert. A healthy check clears the alert and sends a recovery notice. Weekly summaries run on Monday after 09:00 Beijing time. A host outage also stops the local notifier.
 

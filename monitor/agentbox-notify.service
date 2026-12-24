@@ -1,6 +1,6 @@
 [Unit]
 Description=Check DIM usage and send notifications
-ConditionPathExists=/etc/agentbox-usage/smtp.json
+ConditionPathExists=/etc/agentbox-usage/telegram.json
 
 [Service]
 Type=oneshot

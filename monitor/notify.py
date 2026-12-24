@@ -2,12 +2,11 @@
 import io
 import json
 import os
-import smtplib
-import ssl
+import http.client
+import re
 import time
 from contextlib import redirect_stdout
 from datetime import datetime, timedelta, timezone
-from email.message import EmailMessage
 from pathlib import Path
 
 if __package__:
@@ -17,8 +16,7 @@ else:
     import report
     from sample import ROOT, SERVICES
 
-RECIPIENT = 'monitor@agentbox.id'
-SENDER = 'status@agentbox.id'
+CONFIG = Path('/etc/agentbox-usage/telegram.json')
 BEIJING = timezone(timedelta(hours=8))
 
 
@@ -53,17 +51,32 @@ def problems(sample, now):
     return issues
 
 
-def send(subject, body):
-    credentials = json.loads(Path('/etc/agentbox-usage/smtp.json').read_text())
-    message = EmailMessage()
-    message['From'] = SENDER
-    message['To'] = RECIPIENT
-    message['Subject'] = 'Agentbox DIM 爱尔兰节点 · ' + subject
-    message.set_content(body)
-    with smtplib.SMTP_SSL('email-smtp.us-west-2.amazonaws.com', 465,
-                          context=ssl.create_default_context(), timeout=15) as smtp:
-        smtp.login(credentials['username'], credentials['password'])
-        smtp.send_message(message)
+def api(token, method, **payload):
+    if not re.fullmatch(r'[0-9]+:[A-Za-z0-9_-]+', token):
+        raise ValueError('Invalid Telegram token format')
+    connection = http.client.HTTPSConnection('api.telegram.org', timeout=15)
+    try:
+        connection.request('POST', f'/bot{token}/{method}', json.dumps(payload),
+                           {'Content-Type': 'application/json'})
+        response = connection.getresponse()
+        result = json.loads(response.read())
+        if response.status != 200 or result.get('ok') is not True:
+            raise RuntimeError(f'Telegram {method} failed ({response.status})')
+        return result['result']
+    finally:
+        connection.close()
+
+
+def send(subject, body, credentials=None):
+    if credentials is None:
+        credentials = json.loads(CONFIG.read_text())
+    chat_id = credentials['chat_id']
+    if type(chat_id) is not int or chat_id <= 0:
+        raise ValueError('Expected a private chat ID')
+    message = api(credentials['bot_token'], 'sendMessage', chat_id=chat_id,
+                  text=f'Agentbox DIM 爱尔兰节点 · {subject}\n\n{body}')
+    if message['chat']['id'] != chat_id or message['chat']['type'] != 'private':
+        raise RuntimeError('Unexpected Telegram destination')
 
 
 def check(state, sample, now, deliver):

@@ -2,10 +2,38 @@ import unittest
 from datetime import datetime, timezone
 from unittest.mock import Mock, patch
 
-from monitor import notify
+from monitor import notify, pair_bot
 
 
 class NotificationTests(unittest.TestCase):
+    def test_private_pairing(self):
+        def update(number, kind, text):
+            return dict(update_id=number, message=dict(chat=dict(id=number, type=kind), text=text))
+
+        updates = [update(1, 'group', '/start test'), update(2, 'private', '/start wrong'),
+                   update(3, 'private', '/start test')]
+        with patch.object(pair_bot.secrets, 'token_urlsafe', return_value='test'), \
+                patch.object(pair_bot, 'api', side_effect=[{'username': 'testbot'}, {'url': ''}, updates]), \
+                patch('builtins.print'):
+            self.assertEqual(pair_bot.pair('test'), 3)
+
+    def test_failed_alert_is_retried(self):
+        state = {'failures': 1}
+        send = Mock(side_effect=TimeoutError)
+        with self.assertRaises(TimeoutError):
+            notify.check(state, None, 0, send)
+        self.assertNotIn('alert', state)
+        send.side_effect = None
+        notify.check(state, None, 0, send)
+        self.assertEqual(send.call_count, 2)
+        self.assertTrue(state['alert'])
+
+    def test_telegram_delivery(self):
+        with patch.object(notify, 'api', return_value={'chat': {'id': 9, 'type': 'private'}}) as api:
+            notify.send('告警', '测试', {'bot_token': 'test', 'chat_id': 9})
+            api.assert_called_once_with('test', 'sendMessage', chat_id=9,
+                                        text='Agentbox DIM 爱尔兰节点 · 告警\n\n测试')
+
     def test_transitions_and_weekly_summary(self):
         now = datetime(2026, 12, 28, 1, 2, tzinfo=timezone.utc).timestamp()
         sample = dict(sample_utc=now, services={
