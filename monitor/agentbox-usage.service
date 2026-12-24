@@ -1,0 +1,19 @@
+[Unit]
+Description=Aggregate DIM Station usage
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -B /opt/agentbox-usage/sample.py
+TimeoutStartSec=110
+UMask=0077
+StateDirectory=agentbox-usage
+StateDirectoryMode=0700
+Nice=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+StandardOutput=null
+StandardError=null
