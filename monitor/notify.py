@@ -1,0 +1,103 @@
+"""Send aggregate reports and state changes from the station's local sampler."""
+import io
+import json
+import os
+import smtplib
+import ssl
+import time
+from contextlib import redirect_stdout
+from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
+from pathlib import Path
+
+if __package__:
+    from . import report
+    from .sample import ROOT, SERVICES
+else:
+    import report
+    from sample import ROOT, SERVICES
+
+RECIPIENT = 'monitor@agentbox.id'
+SENDER = 'status@agentbox.id'
+BEIJING = timezone(timedelta(hours=8))
+
+
+def latest():
+    for path in sorted(ROOT.glob('????-??-??.jsonl'), reverse=True)[:2]:
+        with path.open() as records:
+            last = None
+            for line in records:
+                if line.endswith('\n'):
+                    last = line
+            if last:
+                return json.loads(last)
+    return None
+
+
+def problems(sample, now):
+    if not sample or now - sample['sample_utc'] > 900:
+        return ['采样中断超过 15 分钟']
+    issues = []
+    for name in SERVICES:
+        service = sample['services'].get(name, {})
+        if service.get('status') != 'running' or service.get('health') not in ('healthy', 'none'):
+            issues.append(name + ' 异常')
+    if not sample['aof_ok']:
+        issues.append('Redis 持久化写入失败')
+    if sample['redis_bytes'] >= sample['redis_limit'] * 0.8:
+        issues.append('Redis 使用量达到上限的 80%')
+    if sample['available_mib'] < 100:
+        issues.append('可用内存低于 100 MiB')
+    if sample['disk_used_pct'] >= 85:
+        issues.append('磁盘使用率达到 85%')
+    return issues
+
+
+def send(subject, body):
+    credentials = json.loads(Path('/etc/agentbox-usage/smtp.json').read_text())
+    message = EmailMessage()
+    message['From'] = SENDER
+    message['To'] = RECIPIENT
+    message['Subject'] = 'Agentbox DIM 爱尔兰节点 · ' + subject
+    message.set_content(body)
+    with smtplib.SMTP_SSL('email-smtp.us-west-2.amazonaws.com', 465,
+                          context=ssl.create_default_context(), timeout=15) as smtp:
+        smtp.login(credentials['username'], credentials['password'])
+        smtp.send_message(message)
+
+
+def check(state, sample, now, deliver):
+    issues = problems(sample, now)
+    state['failures'] = state.get('failures', 0) + 1 if issues else 0
+    if issues and state['failures'] >= 2 and issues != state.get('alert'):
+        deliver('告警', '\n'.join(issues))
+        state['alert'] = issues
+    elif not issues and state.get('alert'):
+        deliver('恢复', '已恢复正常的检查项\n' + '\n'.join(state['alert']))
+        state['alert'] = []
+    local = datetime.fromtimestamp(now, BEIJING)
+    monday = local.date() - timedelta(days=local.weekday())
+    if local.weekday() == 0 and local.hour >= 9 and state.get('week') != str(monday):
+        summary = io.StringIO()
+        with redirect_stdout(summary):
+            report.report()
+        deliver('每周摘要', '每日最后一次采样，时间为 UTC。登录和路由统计覆盖此前 24 小时。\n'
+                '队列、内存、磁盘和负载为采样时的数值。\n\n' + summary.getvalue()
+                + '\n当前异常\n' + ('\n'.join(issues) or '无'))
+        state['week'] = str(monday)
+
+
+def main():
+    os.umask(0o077)
+    path = ROOT / 'notify.json'
+    state = json.loads(path.read_text()) if path.exists() else {}
+    try:
+        check(state, latest(), time.time(), send)
+    finally:
+        temp = path.with_suffix('.tmp')
+        temp.write_text(json.dumps(state))
+        temp.replace(path)
+
+
+if __name__ == '__main__':
+    main()

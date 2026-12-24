@@ -1,0 +1,16 @@
+[Unit]
+Description=Check DIM usage and send notifications
+ConditionPathExists=/etc/agentbox-usage/smtp.json
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -B /opt/agentbox-usage/notify.py
+UMask=0077
+StateDirectory=agentbox-usage
+StateDirectoryMode=0700
+ProtectSystem=strict
+ProtectHome=true
+NoNewPrivileges=true
+StandardOutput=null
+StandardError=null
+TimeoutStartSec=90

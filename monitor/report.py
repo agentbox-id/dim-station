@@ -3,7 +3,10 @@ import json
 import time
 from datetime import datetime, timezone
 
-from sample import ROOT
+if __package__:
+    from .sample import ROOT
+else:
+    from sample import ROOT
 
 
 def report():
