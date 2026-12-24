@@ -29,8 +29,14 @@ def load(path=CONFIG):
                            ('utc_offset_minutes', -720, 840)]:
         if type(defaults[key]) is not int or not low <= defaults[key] <= high:
             raise ValueError(key)
-    if not re.fullmatch(r'(?:[01][0-9]|2[0-3]):[0-5][0-9]', defaults['weekly_time']):
-        raise ValueError('weekly_time')
+    if defaults['bridge'] is not None and not isinstance(defaults['bridge'], str):
+        raise ValueError('bridge')
+    for key in ('daily_time', 'weekly_time'):
+        value = defaults[key]
+        if key == 'daily_time' and value is None:
+            continue
+        if not isinstance(value, str) or not re.fullmatch(r'(?:[01][0-9]|2[0-3]):[0-5][0-9]', value):
+            raise ValueError(key)
     return defaults
 
 

@@ -79,7 +79,51 @@ def send(subject, body, credentials=None):
         raise RuntimeError('Unexpected Telegram destination')
 
 
-def check(state, sample, now, deliver):
+def daily_report(sample, now, issues, previous):
+    if not sample or now - sample['sample_utc'] > SETTINGS['stale_minutes'] * 60:
+        return '采样已过期，当前状态待核实。'
+    stamp = datetime.fromtimestamp(sample['sample_utc'], LOCAL_ZONE)
+    lines = [
+        f"{stamp:%Y-%m-%d %H:%M %z} · 本站观测",
+        '过去 24 小时',
+        f"本站登录 {sample['logins']} 次 · {sample['local_ids']} 个身份",
+        f"跨站漫游 {sample['roaming_ids']} 个身份",
+        f"直接路由 {sample['distinct_packets']} 条 · {sample['pairs']} 对身份（含协议消息）",
+    ]
+    if 'bridge_in' in sample:
+        incoming = sample['bridge_in']
+        commands = sample['bridge_commands']
+        share = f'（{commands / incoming:.1%}）' if incoming else ''
+        lines.append(f"邻站转入 {incoming} 次 · 协议命令 {commands}{share} · 转出 {sample['bridge_out']} 次")
+    else:
+        lines.append('跨站转发数据暂缺')
+    for key, name in [('first_log_utc', '站点'), ('bridge_first_utc', '桥接')]:
+        first = sample.get(key)
+        if first:
+            start = datetime.fromisoformat(first[:-1] + '+00:00')
+            hours = (sample['sample_utc'] - start.timestamp()) / 3600
+            if hours < 23.9:
+                lines.append(f'{name}日志覆盖约 {hours:.1f} 小时')
+    pending = sample['pending']
+    change = f'（较上次日报 {pending - previous:+d}）' if previous is not None else ''
+    lines.extend([
+        '',
+        f"待投递 {pending} 条{change} · {sample['mailboxes']} 个收件箱",
+        f"其中加密文本 {sample['encrypted_text']} 条",
+    ])
+    if 'queued_signatures' in sample:
+        lines.append(f"按签名后缀去重约 {sample['queued_signatures']} 条 · "
+                     f"{sample['queued_senders']} 个发送方 · {sample['queued_pairs']} 对身份")
+    lines.extend([
+        '',
+        f"5 分钟负载 {sample['load_5m']:.2f} · 可用内存 {sample['available_mib']} MiB",
+        f"磁盘 {sample['disk_used_pct']:.1f}% · Redis {sample['redis_bytes'] / 1048576:.1f} MiB",
+        '监控检查 ' + ('、'.join(issues) or '正常'),
+    ])
+    return '\n'.join(lines)
+
+
+def check(state, sample, now, deliver, *, brief_now=False):
     issues = problems(sample, now)
     state['failures'] = state.get('failures', 0) + 1 if issues else 0
     if issues and state['failures'] >= SETTINGS['alert_checks'] and issues != state.get('alert'):
@@ -89,6 +133,15 @@ def check(state, sample, now, deliver):
         deliver('恢复', '已恢复正常的检查项\n' + '\n'.join(state['alert']))
         state['alert'] = []
     local = datetime.fromtimestamp(now, LOCAL_ZONE)
+    today = local.date().isoformat()
+    daily_time = SETTINGS['daily_time']
+    due = daily_time and local.strftime('%H:%M') >= daily_time
+    if (brief_now or due) and state.get('daily') != today:
+        body = daily_report(sample, now, issues, state.get('last_pending'))
+        deliver('DIM 日报', body)
+        state['daily'] = today
+        if sample and now - sample['sample_utc'] <= SETTINGS['stale_minutes'] * 60:
+            state['last_pending'] = sample['pending']
     monday = local.date() - timedelta(days=local.weekday())
     if (local.isoweekday() == SETTINGS['weekly_day']
             and local.strftime('%H:%M') >= SETTINGS['weekly_time']
@@ -102,12 +155,12 @@ def check(state, sample, now, deliver):
         state['week'] = str(monday)
 
 
-def main():
+def main(*, brief_now=False):
     os.umask(0o077)
     path = ROOT / 'notify.json'
     state = json.loads(path.read_text()) if path.exists() else {}
     try:
-        check(state, latest(), time.time(), send)
+        check(state, latest(), time.time(), send, brief_now=brief_now)
     finally:
         temp = path.with_suffix('.tmp')
         temp.write_text(json.dumps(state))

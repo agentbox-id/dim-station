@@ -45,6 +45,9 @@ def activity(lines, identity):
 def queue(redis):
     pending = text = missing = 0
     recipients = set()
+    signatures = set()
+    senders = set()
+    pairs = set()
     for key in redis.scan_iter('dkd.msg.*.messages', count=100):
         for signature, _ in redis.zscan_iter(key, count=100):
             payload = redis.get(key[:-8] + signature)
@@ -59,9 +62,34 @@ def queue(redis):
                 continue
             if not isinstance(envelope, dict):
                 continue
+            signatures.add(signature)
+            sender = envelope.get('sender')
+            receiver = envelope.get('receiver')
+            if isinstance(sender, str) and isinstance(receiver, str):
+                sender = sender.split('/')[0]
+                receiver = receiver.split('/')[0]
+                senders.add(sender)
+                if sender != receiver:
+                    pairs.add(tuple(sorted((sender, receiver))))
             if str(envelope.get('type')) == '1' and (envelope.get('key') or envelope.get('keys')):
                 text += 1
-    return dict(pending=pending, encrypted_text=text, mailboxes=len(recipients), missing=missing)
+    return dict(pending=pending, encrypted_text=text, mailboxes=len(recipients), missing=missing,
+                queued_signatures=len(signatures), queued_senders=len(senders), queued_pairs=len(pairs))
+
+
+def bridge_activity(lines):
+    """Count each successful bridge handoff, including fan-out to multiple neighbors."""
+    counts = dict(bridge_in=0, bridge_commands=0, bridge_out=0, bridge_first_utc=None)
+    for line in lines:
+        if counts['bridge_first_utc'] is None and re.match(r'^\d{4}-\d\d-\d\dT', line):
+            counts['bridge_first_utc'] = line[:19] + 'Z'
+        if 'redirected msg: type=' in line:
+            counts['bridge_in'] += 1
+            if 'redirected msg: type=136,' in line:
+                counts['bridge_commands'] += 1
+        elif 'redirected msg to neighbor:' in line:
+            counts['bridge_out'] += 1
+    return counts
 
 
 def main():

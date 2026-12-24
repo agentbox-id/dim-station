@@ -3,6 +3,8 @@
   "station": "dim-station-station-1",
   "services": ["dim-station-bridge-1", "dim-station-redis-1", "agentbox-magpie-relay-1"],
   "redis_host": "redis",
+  "bridge": "dim-station-bridge-1",
+  "daily_time": "09:00",
   "min_available_mib": 100,
   "max_disk_pct": 85,
   "max_redis_pct": 80,

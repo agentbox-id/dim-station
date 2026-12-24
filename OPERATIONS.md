@@ -90,6 +90,8 @@ Install `notify.py` and `pair_bot.py` alongside the sampler and install `agentbo
 
 The timer checks every five minutes. By default, two consecutive abnormal checks trigger an alert. A healthy check clears the alert and sends a recovery notice. Weekly summaries default to Monday after 09:00 Beijing time. A host outage also stops the local notifier.
 
+The Telegram daily report defaults to 09:00 at the configured UTC offset. Set `daily_time` to HH:MM or null to disable. Set `bridge` to a container listed in `services` to count successful bridge handoffs, including fan-out. Queue deltas compare successive reports. Signature suffix counts estimate distinct messages across device queues. The report covers this station's observations only.
+
 ## Offline delivery
 
 Keep the Redis service on the internal queue network only. Never publish 6379. When upgrading an existing station, back up its INI and change only the Redis section to match the example. Start Redis first; recreate both station and bridge together because they share a network namespace. Do not regenerate the station identity.

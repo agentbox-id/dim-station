@@ -16,7 +16,7 @@ class NotificationTests(unittest.TestCase):
         with patch.object(notify, 'SETTINGS', config), patch.object(notify.report, 'report'):
             notify.check(state, None, now - 60, send)
             notify.check(state, None, now, send)
-        self.assertEqual([call.args[0] for call in send.call_args_list], ['告警', '每周摘要'])
+        self.assertEqual([call.args[0] for call in send.call_args_list], ['告警', 'DIM 日报', '每周摘要'])
 
     def test_reject_duplicate_station(self):
         path = Mock()
@@ -74,4 +74,26 @@ class NotificationTests(unittest.TestCase):
             for value in (None, None, None, sample, sample):
                 notify.check(state, value, now, send)
         self.assertEqual([call.args[0] for call in send.call_args_list],
-                         ['每周摘要', '告警', '恢复'])
+                         ['DIM 日报', '每周摘要', '告警', '恢复'])
+
+    def test_daily_retry_and_change(self):
+        now = datetime(2026, 12, 25, 1, tzinfo=timezone.utc).timestamp()
+        state = {}
+        send = Mock(side_effect=TimeoutError)
+        sample = dict(sample_utc=now, services={
+            name: dict(status='running', health='healthy') for name in notify.SERVICES
+        }, aof_ok=True, redis_bytes=1, redis_limit=40, available_mib=300, disk_used_pct=10,
+            logins=3, local_ids=1, roaming_ids=2, distinct_packets=1, pairs=1,
+            pending=7, mailboxes=2, encrypted_text=5, load_5m=0.2, bridge_in=8,
+            bridge_commands=6, bridge_out=2)
+        notify.check(state, sample, now - 1, send)
+        with self.assertRaises(TimeoutError):
+            notify.check(state, sample, now, send)
+        send.side_effect = None
+        notify.check(state, sample, now, send)
+        notify.check(state, sample, now + 300, send)
+        self.assertEqual(send.call_count, 2)
+        sample.update(sample_utc=now + 86400, pending=9)
+        notify.check(state, sample, now + 86400, send)
+        self.assertIn('较上次日报 +2', send.call_args.args[1])
+        self.assertIn('75.0%', send.call_args.args[1])

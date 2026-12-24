@@ -6,8 +6,10 @@ import subprocess
 import time
 
 if __package__:
+    from .activity import bridge_activity
     from .settings import SETTINGS
 else:
+    from activity import bridge_activity
     from settings import SETTINGS
 
 ROOT = Path('/var/lib/agentbox-usage')
@@ -32,6 +34,14 @@ def collect():
         if logs.wait(timeout=5) or result.returncode:
             raise RuntimeError('Activity collection failed')
     metrics = json.loads(result.stdout)
+    bridge = SETTINGS['bridge']
+    if bridge and bridge in SERVICES:
+        cmd[-1] = bridge
+        with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              text=True, errors='replace') as logs:
+            bridge_counts = bridge_activity(logs.stdout)
+            if logs.wait(timeout=5) == 0:
+                metrics.update(bridge_counts)
     if 'pending' not in metrics:
         raise RuntimeError('Incomplete sample')
     metrics['sample_utc'] = now
