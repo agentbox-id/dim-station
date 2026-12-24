@@ -7,6 +7,7 @@ from collections import Counter
 LOGIN = re.compile(r'user login: (\S+), socket:')
 ROUTE = re.compile(r'exploded message \((\S+)\) to (\d+) package\(s\): (\S+) -> (\S+)')
 ROAM = re.compile(r'user roaming: (\S+) -> (\S+)')
+COLOR = re.compile(r'\x1b\[[0-9;]*m')
 
 
 def activity(lines, identity):
@@ -14,6 +15,7 @@ def activity(lines, identity):
     counts = Counter()
     earliest = None
     for line in lines:
+        line = COLOR.sub('', line)
         if earliest is None and re.match(r'^\d{4}-\d\d-\d\dT', line):
             earliest = line[:19] + 'Z'
         login = LOGIN.search(line)

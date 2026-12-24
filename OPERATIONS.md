@@ -65,6 +65,12 @@ Keep raw logs private: handshake retries can contain session keys. For a reviewe
 - Publish a DNS-only A record for the static IP once validated. Repeat tests by hostname. Coordinate directory listing with the provider, then update the README with the public ID and actual status.
 - Alert on repeated restarts, unhealthy listeners, missing peers and low disk space. Keep logs private. Docker restart policies act on exits, not unhealthy status alone.
 
+## Usage
+
+Install the three Python files from `monitor/` under `/opt/agentbox-usage/` and the two systemd units under `/etc/systemd/system/` as root. Reload systemd and enable `agentbox-usage.timer`. The five-minute sampler stores aggregate counts in `/var/lib/agentbox-usage` for about 90 days.
+
+Run `sudo python3 -B /opt/agentbox-usage/report.py` for the latest sample per UTC date. Each row covers the preceding 24 hours of available logs. Check `first_log_utc` for truncated coverage. Direct packets count user or bot routing events deduplicated by endpoint IDs and signature suffix. This includes protocol traffic. Pairs count unordered endpoints. Login and roaming counts can overlap. Queue and resource values are snapshots.
+
 ## Offline delivery
 
 Keep the Redis service on the internal queue network only. Never publish 6379. When upgrading an existing station, back up its INI and change only the Redis section to match the example. Start Redis first; recreate both station and bridge together because they share a network namespace. Do not regenerate the station identity.
